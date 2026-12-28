@@ -1,15 +1,9 @@
-from collections import UserDict
 from datetime import date, datetime, timedelta
+from collections import UserDict
 
 
-def find_next_weekday(start_date, weekday):                                        # з ДЗ модуля 6
-        days_ahead = weekday - start_date.weekday()
-        if days_ahead <= 0:
-            days_ahead += 7
-        return start_date + timedelta(days=days_ahead)
-
-def date_to_string(date):                                                          # із автоперевірки 3го модуля
-        return date.strftime("%d.%m.%Y")
+date_format = "%d.%m.%Y" # формати виніс на гору, щоб воно було доступне для всіх методів де це треба
+date_input_formats = ("%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%d/%m/%Y")              # оскільки виводити треба рядок - вся попередня логіка зламалоась..              
 
 class Field: 
     def __init__(self, value):
@@ -29,10 +23,9 @@ class Phone(Field):
 
 class Birthday(Field):
     def __init__(self, value):
-        formats = ("%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%d/%m/%Y")
         parsed_date = None
 
-        for fmt in formats:
+        for fmt in date_input_formats:
             try:
                 parsed_date = datetime.strptime(value, fmt)
                 break
@@ -42,20 +35,8 @@ class Birthday(Field):
         if parsed_date is None:
             raise ValueError("Invalid date format. Use DD.MM.YYYY")
 
-        super().__init__(parsed_date)
-
-def input_error(func):                                                             # логіка із ДЗ 5го модуля
-    def inner(*args, **kwargs):
-        try:
-            return func(*args, **kwargs)
-        except ValueError as err:                                                  # повідомлення помилки вивожиться автоматично
-            return str(err) or "Invalid input."
-        except KeyError:
-            return "Contact not found."
-        except IndexError:
-            return "Not enough arguments."
-    return inner
-    
+        super().__init__(parsed_date.strftime(date_format))                        # передаємо у Field саме рядок..              
+   
 class Record: 
     def __init__(self, name):
         self.name = Name(name)
@@ -93,7 +74,7 @@ class Record:
 
     def __str__(self):
         phones = "; ".join(p.value for p in self.phones)
-        birthday = (date_to_string(self.birthday.value.date()) if self.birthday is not None else "not set")
+        birthday = self.birthday.value if self.birthday is not None else "not set"
         return f"Contact name: {self.name.value}, phones: {phones}, birthday: {birthday}"
 
 class AddressBook(UserDict):                                                        # кістяк із ДЗ 6го модуля
@@ -113,7 +94,7 @@ class AddressBook(UserDict):                                                    
         for record in self.data.values():                                           # перебираються всі записи в адресній книзі
             if record.birthday is None:                                             # на порожньому записі переходимо до наступного
                 continue
-            birth_date = record.birthday.value.date()                               # беремо лише дату із datetime для порівняння
+            birth_date = datetime.strptime(record.birthday.value, date_format)      # із value-рядка знову робимо об'єкт datetime
             try:
                 birthday_this_year = birth_date.replace(year=today.year)
             except ValueError:                                                                    
@@ -136,24 +117,41 @@ class AddressBook(UserDict):                                                    
     def __str__(self):
         return "\n".join(str(record) for record in self.data.values())
 
-@input_error
+def find_next_weekday(start_date, weekday):                                        # з ДЗ модуля 6
+        days_ahead = weekday - start_date.weekday()
+        if days_ahead <= 0:
+            days_ahead += 7
+        return start_date + timedelta(days=days_ahead)
+
+def date_to_string(date):                                                          # із автоперевірки 3го модуля
+        return date.strftime("%d.%m.%Y")
+
+def input_error(func):                                                             # логіка із ДЗ 5го модуля
+    def inner(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except ValueError as err:                                                  # повідомлення помилки вивожиться автоматично
+            return str(err) or "Invalid input."
+        except (KeyError, AttributeError):
+            return "Contact not found."
+        except IndexError:
+            return "Not enough arguments."
+    return inner
+
+@input_error                                                                        # видалив обробку помилки що повторюється
 def add_birthday(args, book: AddressBook):
     name, birthday_str, *_ = args
     record = book.find(name)
-    if record is None:
-        raise KeyError(name)
     record.add_birthday(birthday_str)
     return "Birthday added."
 
-@input_error
+@input_error                                                                        # видалив обробку помилки що повторюється
 def show_birthday(args, book: AddressBook):
     name = args[0]
     record = book.find(name)
-    if record is None:
-        raise KeyError(name)
     if record.birthday is None:
         return "Birthday not set."
-    return record.birthday.value.strftime("%d.%m.%Y")
+    return record.birthday.value
 
 @input_error
 def birthdays(args, book: AddressBook):
@@ -180,22 +178,18 @@ def add_contact(args, book: AddressBook):                                       
         record.add_phone(phone)
     return message
 
-@input_error
-def change_contact(args, book: AddressBook):                                          # адаптовано із ДЗ 5го модуля
+@input_error                                                                          # видалив обробку помилки що повторюється
+def change_contact(args, book: AddressBook):                                          
     name, old_phone, new_phone, *_ = args
     record = book.find(name)
-    if record is None:
-        raise KeyError(name)
     record.edit_phone(old_phone, new_phone)
     return "Contact updated."
 
 
-@input_error
+@input_error                                                                         # видалив обробку помилки що повторюється
 def phone_username(args, book: AddressBook):
     name = args[0]
     record = book.find(name)
-    if record is None:
-        raise KeyError(name)
     if not record.phones:
         return "No phones set."
     return "; ".join(p.value for p in record.phones)
