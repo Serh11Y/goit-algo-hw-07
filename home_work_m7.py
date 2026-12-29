@@ -94,7 +94,7 @@ class AddressBook(UserDict):                                                    
         for record in self.data.values():                                           # перебираються всі записи в адресній книзі
             if record.birthday is None:                                             # на порожньому записі переходимо до наступного
                 continue
-            birth_date = datetime.strptime(record.birthday.value, date_format)      # із value-рядка знову робимо об'єкт datetime
+            birth_date = datetime.strptime(record.birthday.value, date_format).date()      # із value-рядка знову робимо об'єкт datetime
             try:
                 birthday_this_year = birth_date.replace(year=today.year)
             except ValueError:                                                                    
